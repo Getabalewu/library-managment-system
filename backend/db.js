@@ -100,9 +100,11 @@ async function initDatabase() {
       filename VARCHAR(255) NOT NULL,
       created_by VARCHAR(60) NOT NULL,
       result VARCHAR(100) NOT NULL,
+      backup_data TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
+  await pool.query('ALTER TABLE lms.backups ADD COLUMN IF NOT EXISTS backup_data TEXT');
 
   const { rows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM lms.users');
   if (rows[0].cnt === 0) {

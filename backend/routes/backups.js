@@ -1,16 +1,9 @@
-const fs = require('fs');
-const path = require('path');
 const express = require('express');
 const { pool } = require('../db');
 const { requireAuth, requireAdmin, asyncHandler } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin); // FR-22: Authorized Administrator backup & restore
-
-const BACKUP_DIR = path.join(__dirname, '..', 'backups');
-if (!fs.existsSync(BACKUP_DIR)) {
-  fs.mkdirSync(BACKUP_DIR, { recursive: true });
-}
 
 // List backup history
 router.get('/', asyncHandler(async (_req, res) => {
@@ -20,7 +13,7 @@ router.get('/', asyncHandler(async (_req, res) => {
   res.json(rows);
 }));
 
-// Create a JSON snapshot backup of books, members, and loans
+// Create a JSON snapshot backup stored in Neon PostgreSQL (serverless-safe)
 router.post('/', asyncHandler(async (req, res) => {
   const [{ rows: books }, { rows: members }, { rows: loans }] = await Promise.all([
     pool.query('SELECT * FROM lms.books ORDER BY id ASC'),
@@ -30,7 +23,6 @@ router.post('/', asyncHandler(async (req, res) => {
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `lms-backup-${stamp}.json`;
-  const filePath = path.join(BACKUP_DIR, filename);
 
   const payload = {
     version: '2.0',
@@ -39,11 +31,14 @@ router.post('/', asyncHandler(async (req, res) => {
     data: { books, members, loans }
   };
 
-  fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
-
   const { rows: inserted } = await pool.query(
-    'INSERT INTO lms.backups (filename, created_by, result) VALUES ($1, $2, $3) RETURNING id',
-    [filename, req.user.username, `Saved (${books.length} books, ${members.length} members, ${loans.length} loans)`]
+    'INSERT INTO lms.backups (filename, created_by, result, backup_data) VALUES ($1, $2, $3, $4) RETURNING id',
+    [
+      filename,
+      req.user.username,
+      `Saved (${books.length} books, ${members.length} members, ${loans.length} loans)`,
+      JSON.stringify(payload, null, 2)
+    ]
   );
 
   res.status(201).json({
@@ -53,33 +48,31 @@ router.post('/', asyncHandler(async (req, res) => {
   });
 }));
 
-// Download a backup file
+// Download a backup JSON file
 router.get('/:id/download', asyncHandler(async (req, res) => {
-  const { rows } = await pool.query('SELECT filename FROM lms.backups WHERE id = $1', [req.params.id]);
-  if (!rows.length) {
+  const { rows } = await pool.query(
+    'SELECT filename, backup_data FROM lms.backups WHERE id = $1',
+    [req.params.id]
+  );
+  if (!rows.length || !rows[0].backup_data) {
     return res.status(404).json({ error: 'Backup record not found.' });
   }
-  const safeName = path.basename(rows[0].filename);
-  const filePath = path.join(BACKUP_DIR, safeName);
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ error: 'Backup file not found on disk.' });
-  }
-  res.download(filePath, safeName);
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="${rows[0].filename}"`);
+  res.send(rows[0].backup_data);
 }));
 
-// Restore from a saved backup file inside a transaction
+// Restore from a saved backup inside a transaction
 router.post('/:id/restore', asyncHandler(async (req, res) => {
-  const { rows } = await pool.query('SELECT filename FROM lms.backups WHERE id = $1', [req.params.id]);
-  if (!rows.length) {
+  const { rows } = await pool.query(
+    'SELECT backup_data FROM lms.backups WHERE id = $1',
+    [req.params.id]
+  );
+  if (!rows.length || !rows[0].backup_data) {
     return res.status(404).json({ error: 'Backup record not found.' });
   }
-  const safeName = path.basename(rows[0].filename);
-  const filePath = path.join(BACKUP_DIR, safeName);
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ error: 'Backup file not found on disk.' });
-  }
 
-  const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const parsed = JSON.parse(rows[0].backup_data);
   const { books = [], members = [], loans = [] } = parsed.data || {};
 
   const client = await pool.connect();
@@ -111,7 +104,6 @@ router.post('/:id/restore', asyncHandler(async (req, res) => {
       );
     }
 
-    // Reset PostgreSQL serial sequences to match restored max IDs
     await client.query("SELECT setval(pg_get_serial_sequence('lms.books', 'id'), COALESCE((SELECT MAX(id) FROM lms.books), 1), (SELECT COUNT(*) > 0 FROM lms.books))");
     await client.query("SELECT setval(pg_get_serial_sequence('lms.members', 'id'), COALESCE((SELECT MAX(id) FROM lms.members), 1), (SELECT COUNT(*) > 0 FROM lms.members))");
     await client.query("SELECT setval(pg_get_serial_sequence('lms.loans', 'id'), COALESCE((SELECT MAX(id) FROM lms.loans), 1), (SELECT COUNT(*) > 0 FROM lms.loans))");

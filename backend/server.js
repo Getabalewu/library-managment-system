@@ -20,6 +20,23 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
 
+// Ensure schema is initialized once per cold start (supports Vercel serverless + local)
+let initPromise = null;
+app.use('/api', async (_req, _res, next) => {
+  try {
+    if (!initPromise) {
+      initPromise = initDatabase().catch((err) => {
+        initPromise = null;
+        throw err;
+      });
+    }
+    await initPromise;
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Health check
 app.get('/api/health', async (_req, res) => {
   try {
@@ -50,17 +67,15 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || 'Internal server error' });
 });
 
-async function start() {
-  try {
-    await initDatabase();
-    console.log('MySQL schema verified/initialized.');
-  } catch (err) {
-    console.warn('Warning: Could not initialize MySQL on startup:', err.message);
-  }
-
-  app.listen(PORT, () => {
-    console.log(`DBU Library Management System running at http://localhost:${PORT}`);
-  });
+if (require.main === module) {
+  initDatabase()
+    .then(() => console.log('PostgreSQL schema verified/initialized.'))
+    .catch((err) => console.warn('Warning: Could not initialize PostgreSQL on startup:', err.message))
+    .finally(() => {
+      app.listen(PORT, () => {
+        console.log(`DBU Library Management System running at http://localhost:${PORT}`);
+      });
+    });
 }
 
-start();
+module.exports = app;
