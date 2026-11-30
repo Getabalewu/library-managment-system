@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DBU Library Management System</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <!-- Login View (FR-01, FR-03) -->
+  <section id="login-view" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-header">
+        <span class="uni-tag">Debre Berhan University</span>
+        <h1>Library Management System</h1>
+        <p class="subtitle">Staff Portal &bull; Sign in to continue</p>
+      </div>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" type="text" placeholder="Enter your username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+        </div>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary full-width">Sign In</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Main Application Shell -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="uni-tag">Debre Berhan University</span>
+        <h2>Library Portal</h2>
+        <div id="user-badge" class="user-pill"></div>
+        <span id="db-status" class="badge badge-warn">Connecting...</span>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-btn active" data-section="books">Books Catalog</button>
+        <button class="nav-btn" data-section="members">Members</button>
+        <button class="nav-btn" data-section="loans">Borrow &amp; Return</button>
+        <button class="nav-btn" data-section="reports">Reports</button>
+        <button class="nav-btn admin-only hidden" data-section="users">Accounts &amp; Roles</button>
+        <button class="nav-btn admin-only hidden" data-section="backups">Backup &amp; Restore</button>
+      </nav>
+      <button id="logout-btn" class="btn btn-secondary full-width">Sign Out</button>
+    </aside>
+
+    <main class="content">
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- Books Catalog (FR-04 to FR-08) -->
+      <section id="section-books" class="panel">
+        <div class="panel-header">
+          <h2>Books Catalog</h2>
+          <div class="search-box">
+            <input id="book-search" type="search" placeholder="Search by ID, title, author, ISBN, category..." />
+          </div>
+        </div>
+        <div class="grid-2">
+          <form id="form-books" class="card form-card">
+            <input type="hidden" id="book-id" />
+            <div class="field-row">
+              <div class="field">
+                <label for="book-code">Book ID *</label>
+                <input id="book-code" type="text" placeholder="e.g. BK-001" required />
+              </div>
+              <div class="field">
+                <label for="book-isbn">ISBN</label>
+                <input id="book-isbn" type="text" placeholder="Optional" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="book-title">Title *</label>
+              <input id="book-title" type="text" required />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="book-author">Author *</label>
+                <input id="book-author" type="text" required />
+              </div>
+              <div class="field">
+                <label for="book-publisher">Publisher *</label>
+                <input id="book-publisher" type="text" required />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="book-category">Category *</label>
+                <input id="book-category" type="text" placeholder="e.g. Engineering" required />
+              </div>
+              <div class="field">
+                <label for="book-year">Pub. Year</label>
+                <input id="book-year" type="number" min="1800" max="2100" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="book-copies">Total Copies *</label>
+              <input id="book-copies" type="number" min="1" value="1" required />
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Add Book</button>
+              <button type="button" id="book-update" class="btn btn-accent">Update</button>
+              <button type="button" id="book-deactivate" class="btn btn-warn">Deactivate</button>
+              <button type="button" id="book-delete" class="btn btn-danger">Delete</button>
+              <button type="button" id="book-clear" class="btn btn-secondary">Clear</button>
+            </div>
+          </form>
+
+          <div class="card table-card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Book ID</th><th>Title</th><th>Author</th><th>Category</th>
+                  <th>Copies</th><th>Availability</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-books"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Members (FR-09 to FR-11) -->
+      <section id="section-members" class="panel hidden">
+        <div class="panel-header">
+          <h2>Registered Members</h2>
+          <div class="search-box">
+            <input id="member-search" type="search" placeholder="Search by Member ID, name, phone, email..." />
+          </div>
+        </div>
+        <div class="grid-2">
+          <form id="form-members" class="card form-card">
+            <input type="hidden" id="member-id" />
+            <div class="field">
+              <label for="member-code">Member ID *</label>
+              <input id="member-code" type="text" placeholder="e.g. DBU-1501220" required />
+            </div>
+            <div class="field">
+              <label for="member-name">Full Name *</label>
+              <input id="member-name" type="text" required />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="member-phone">Phone *</label>
+                <input id="member-phone" type="text" required />
+              </div>
+              <div class="field">
+                <label for="member-email">Email</label>
+                <input id="member-email" type="email" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="member-address">Address</label>
+              <input id="member-address" type="text" />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="member-reg-date">Registration Date *</label>
+                <input id="member-reg-date" type="date" required />
+              </div>
+              <div class="field">
+                <label for="member-status">Status</label>
+                <select id="member-status">
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Register</button>
+              <button type="button" id="member-update" class="btn btn-accent">Update</button>
+              <button type="button" id="member-deactivate" class="btn btn-danger">Deactivate</button>
+              <button type="button" id="member-clear" class="btn btn-secondary">Clear</button>
+            </div>
+          </form>
+
+          <div class="card table-card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Member ID</th><th>Full Name</th><th>Phone</th><th>Email</th><th>Reg. Date</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-members"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Borrow & Return (FR-12 to FR-16) -->
+      <section id="section-loans" class="panel hidden">
+        <div class="panel-header">
+          <h2>Borrow &amp; Return Transactions</h2>
+          <div class="filter-tabs">
+            <button class="tab-btn active" data-loan-filter="">All</button>
+            <button class="tab-btn" data-loan-filter="Active">Active</button>
+            <button class="tab-btn" data-loan-filter="Overdue">Overdue</button>
+            <button class="tab-btn" data-loan-filter="Returned">Returned</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <form id="form-loans" class="card form-card">
+            <h3>Issue Book Loan</h3>
+            <div class="field">
+              <label for="loan-member">Active Member *</label>
+              <select id="loan-member" required></select>
+            </div>
+            <div class="field">
+              <label for="loan-book">Available Book *</label>
+              <select id="loan-book" required></select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="loan-issue-date">Issue Date *</label>
+                <input id="loan-issue-date" type="date" required />
+              </div>
+              <div class="field">
+                <label for="loan-due-date">Due Date *</label>
+                <input id="loan-due-date" type="date" required />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Issue Loan</button>
+          </form>
+
+          <div class="card table-card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Loan #</th><th>Member</th><th>Book</th>
+                  <th>Issue Date</th><th>Due Date</th><th>Return Date</th><th>Status</th><th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-loans"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reports (FR-17, FR-18) -->
+      <section id="section-reports" class="panel hidden">
+        <div class="panel-header">
+          <h2>Library Reports &amp; Totals</h2>
+          <button id="print-report" class="btn btn-secondary">Print Report</button>
+        </div>
+        <div id="report-cards" class="stats-grid"></div>
+        <div class="card table-card" style="margin-top: 1.5rem;">
+          <h3 style="margin-bottom: 0.75rem;">Overdue Loans</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Loan #</th><th>Member ID</th><th>Member Name</th>
+                <th>Book ID</th><th>Book Title</th><th>Due Date</th><th>Days Overdue</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-overdue"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Accounts & Roles (FR-21) -->
+      <section id="section-users" class="panel hidden">
+        <h2>Staff Accounts &amp; Roles</h2>
+        <div class="grid-2">
+          <form id="form-users" class="card form-card">
+            <div class="field">
+              <label for="user-username">Username *</label>
+              <input id="user-username" type="text" required />
+            </div>
+            <div class="field">
+              <label for="user-fullname">Full Name *</label>
+              <input id="user-fullname" type="text" required />
+            </div>
+            <div class="field">
+              <label for="user-password">Password *</label>
+              <input id="user-password" type="password" minlength="4" placeholder="Minimum 4 characters" required />
+            </div>
+            <div class="field">
+              <label for="user-role">Role *</label>
+              <select id="user-role">
+                <option value="Librarian">Librarian</option>
+                <option value="Administrator">Administrator</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Account</button>
+          </form>
+
+          <div class="card table-card">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Username</th><th>Full Name</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="tbody-users"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Backup & Restore (FR-22) -->
+      <section id="section-backups" class="panel hidden">
+        <div class="panel-header">
+          <h2>Backup &amp; Recovery</h2>
+          <button id="create-backup-btn" class="btn btn-primary">Create Backup</button>
+        </div>
+        <div class="card table-card">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Filename</th><th>Created By</th><th>Summary</th><th>Created At</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="tbody-backups"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal (FR-24) -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Confirm Action</h3>
+      <p id="confirm-message"></p>
+      <div class="btn-row" style="justify-content: flex-end; margin-top: 1.25rem;">
+        <button id="confirm-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="confirm-ok" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
